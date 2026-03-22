@@ -1,0 +1,153 @@
+basePath: /
+definitions:
+  domain.Event:
+    properties:
+      created_at:
+        type: string
+      event_type:
+        $ref: '#/definitions/domain.EventType'
+      id:
+        type: string
+      payload:
+        type: object
+      user_id:
+        type: string
+    type: object
+  domain.EventSummary:
+    properties:
+      count:
+        type: integer
+      event_type:
+        $ref: '#/definitions/domain.EventType'
+      last_event_at:
+        type: string
+      user_id:
+        type: string
+    type: object
+  domain.EventType:
+    enum:
+    - page_view
+    - click
+    - purchase
+    - signup
+    - login
+    type: string
+    x-enum-varnames:
+    - EventTypePageView
+    - EventTypeClick
+    - EventTypePurchase
+    - EventTypeSignup
+    - EventTypeLogin
+  event_services.PublishRequest:
+    properties:
+      event_type:
+        $ref: '#/definitions/domain.EventType'
+      payload: {}
+      user_id:
+        type: string
+    required:
+    - event_type
+    - user_id
+    type: object
+  response.ErrorInfo:
+    properties:
+      code:
+        type: integer
+      message:
+        type: string
+    type: object
+  response.Meta:
+    properties:
+      page:
+        type: integer
+      per_page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  response.Response:
+    properties:
+      data: {}
+      error:
+        $ref: '#/definitions/response.ErrorInfo'
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+host: localhost:8000
+info:
+  contact: {}
+  description: Event-driven user event tracking service. Publishes events to Kafka,
+    aggregates results in PostgreSQL.
+  title: Go Kafka Example API
+  version: "1.0"
+paths:
+  /events:
+    post:
+      consumes:
+      - application/json
+      description: Accepts a user event and publishes it to Kafka for async processing
+      parameters:
+      - description: Event payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/event_services.PublishRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Event accepted
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/domain.Event'
+              type: object
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: '#/definitions/response.Response'
+        "422":
+          description: Invalid event type or publish error
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Publish user event
+      tags:
+      - events
+  /users/{user_id}/summaries:
+    get:
+      description: Returns aggregated event counts per event type for a given user
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Aggregated summaries
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/domain.EventSummary'
+                  type: array
+              type: object
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Get user event summaries
+      tags:
+      - events
+swagger: "2.0"
